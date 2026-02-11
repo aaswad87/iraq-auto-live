@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>قطع غيار العراق - النسخة الحية</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap');
+        body { font-family: 'Tajawal', sans-serif; background-color: #f3f4f6; }
+        .page { display: none; }
+        .page.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <!-- الهيدر -->
+    <nav class="bg-blue-900 text-white p-4 shadow-lg flex justify-between items-center sticky top-0 z-50">
+        <h1 class="text-xl font-bold cursor-pointer" onclick="showPage('home')">🇮🇶 قطع غيار العراق</h1>
+        <button onclick="showPage('add')" class="bg-yellow-500 text-blue-900 px-4 py-2 rounded-xl font-bold text-sm shadow-md">+ أضف قطعة</button>
+    </nav>
+
+    <!-- صفحة الزبون (عرض القطع) -->
+    <div id="home" class="page active">
+        <div class="bg-blue-800 text-white py-10 px-6 text-center">
+            <h2 class="text-2xl font-bold mb-4">ابحث عن قطعتك في قاعدة البيانات الحية</h2>
+            <div class="max-w-md mx-auto flex overflow-hidden rounded-xl shadow-lg">
+                <input type="text" id="search-input" placeholder="مثلاً: فلاتر، محرك..." class="w-full p-4 text-black outline-none border-none">
+                <button onclick="loadParts()" class="bg-yellow-500 text-blue-900 px-6 font-bold">بـحـث</button>
+            </div>
+        </div>
+
+        <div class="max-w-4xl mx-auto p-6">
+            <h3 class="text-lg font-bold mb-4 text-gray-700">القطع المتوفرة حالياً:</h3>
+            <div id="parts-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="col-span-full text-center py-10 text-gray-400">جاري الاتصال بقاعدة البيانات...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- صفحة التاجر (إضافة قطعة) -->
+    <div id="add" class="page">
+        <div class="max-w-md mx-auto mt-10 p-8 bg-white rounded-3xl shadow-2xl border border-gray-100">
+            <h2 class="text-2xl font-bold mb-6 text-blue-900">إضافة بضاعة جديدة</h2>
+            <div class="space-y-4">
+                <input type="text" id="part-name" placeholder="اسم القطعة (مثلاً: راديتير كيا)" class="w-full border-2 border-gray-100 p-4 rounded-xl outline-none focus:border-blue-500">
+                <input type="number" id="part-price" placeholder="السعر بالدينار العراقي" class="w-full border-2 border-gray-100 p-4 rounded-xl outline-none focus:border-blue-500 text-right">
+                <button id="save-btn" onclick="saveToDatabase()" class="w-full bg-green-600 text-white py-4 rounded-2xl font-bold text-lg shadow-lg hover:bg-green-700 transition">حفظ في السيرفر 🚀</button>
+                <button onclick="showPage('home')" class="w-full py-3 text-gray-500 hover:underline">إلغاء والعودة</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // إعدادات قاعدة البيانات (Supabase)
+        const SB_URL = 'https://tlufidomfayuyxvzpjxw.supabase.co';
+        const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsdWZpZG9tZmF5dXl4dnpwanh3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzkyNjIxMzAsImV4cCI6MjA1NDgzODEzMH0.XvXh8k03v3_8W6x8G8Ue_V7F1N8J6v8W6x8G8Ue_V7F'; 
+        const _supabase = supabase.createClient(SB_URL, SB_KEY);
+
+        async function loadParts() {
+            const container = document.getElementById('parts-container');
+            const search = document.getElementById('search-input').value;
+
+            let query = _supabase.from('inventory').select('*').order('created_at', { ascending: false });
+            if(search) query = query.ilike('part_name', `%${search}%`);
+
+            const { data, error } = await query;
+
+            if (data && data.length > 0) {
+                container.innerHTML = data.map(p => `
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border-r-8 border-blue-600 flex justify-between items-center hover:shadow-md transition">
+                        <div>
+                            <h3 class="font-bold text-gray-800">${p.part_name}</h3>
+                            <p class="text-blue-600 font-bold mt-1 text-lg">${Number(p.price_iqd).toLocaleString()} د.ع</p>
+                        </div>
+                        <button class="bg-gray-100 text-blue-900 px-4 py-2 rounded-lg text-sm font-bold">طلب</button>
+                    </div>
+                `).join('');
+            } else {
+                container.innerHTML = '<p class="col-span-full text-center text-gray-400 py-10">لا توجد نتائج مطابقة</p>';
+            }
+        }
+
+        async function saveToDatabase() {
+            const name = document.getElementById('part-name').value;
+            const price = document.getElementById('part-price').value;
+            const btn = document.getElementById('save-btn');
+
+            if(!name || !price) return alert("يرجى ملء كافة الحقول");
+
+            btn.disabled = true;
+            btn.innerText = "جاري الحفظ بالسيرفر...";
+
+            const { error } = await _supabase.from('inventory').insert([{ part_name: name, price_iqd: price }]);
+
+            if (error) {
+                alert("تعذر الاتصال بقاعدة البيانات");
+            } else {
+                alert("تم الحفظ بنجاح! سيظهر الآن للجميع.");
+                document.getElementById('part-name').value = '';
+                document.getElementById('part-price').value = '';
+                showPage('home');
+            }
+            btn.disabled = false;
+            btn.innerText = "حفظ في السيرفر 🚀";
+        }
+
+        function showPage(id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if(id === 'home') loadParts();
+        }
+
+        window.onload = loadParts;
+    </script>
+</body>
+</html>
